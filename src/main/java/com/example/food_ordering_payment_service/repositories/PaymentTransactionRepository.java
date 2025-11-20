@@ -15,6 +15,8 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
     Optional<PaymentTransaction> findByExternalReferenceAndDeletedFalse(String externalReference);
 
+    Optional<PaymentTransaction> findByProviderPaymentIdAndDeletedFalse(String providerPaymentId);
+
     List<PaymentTransaction> findByPaymentIntent_PublicIdAndDeletedFalse(UUID paymentIntentId);
 
     List<PaymentTransaction> findByStatusAndDeletedFalse(TransactionStatus status);

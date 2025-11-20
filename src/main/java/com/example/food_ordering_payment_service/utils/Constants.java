@@ -2,6 +2,8 @@ package com.example.food_ordering_payment_service.utils;
 
 public class Constants {
 
+    public static final String FOOD_ORDERING= "food-ordering-api.base-url";
+    public static final String FOOD_ORDERING_SECRET= "food-ordering-api.internal-secret=";
     // Mercado Pago
     public static final String MP_PAYMENT_TYPE = "payment";
     public static final String MP_ACTION_UPDATED = "payment.updated";

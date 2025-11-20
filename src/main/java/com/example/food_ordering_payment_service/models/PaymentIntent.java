@@ -4,85 +4,96 @@ import com.example.food_ordering_payment_service.enums.PaymentIntentStatus;
 import com.example.food_ordering_payment_service.enums.PaymentProvider;
 import jakarta.persistence.*;
 import lombok.*;
-import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
+/**
+ * PaymentIntent - Representa una intención de pago desde la API de food-ordering
+ * Esta es la entidad principal que se comunica con el sistema externo
+ */
 @Entity
 @Table(name = "payment_intents", indexes = {
-        @Index(name = "idx_idempotency_key", columnList = "idempotency_key"),
-        @Index(name = "idx_food_venue", columnList = "food_venue_id"),
-        @Index(name = "idx_main_payment", columnList = "main_payment_id")
+        @Index(name = "idx_main_payment_id", columnList = "mainPaymentId"),
+        @Index(name = "idx_food_venue_id", columnList = "foodVenueId"),
+        @Index(name = "idx_idempotency_key", columnList = "idempotencyKey", unique = true),
+        @Index(name = "idx_status", columnList = "status")
 })
-@Getter
-@Setter
+@Data
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@SuperBuilder
-@EqualsAndHashCode(callSuper = true, onlyExplicitlyIncluded = true)
+@EqualsAndHashCode(callSuper = true)
 public class PaymentIntent extends BaseEntity {
 
-    // ========== Contexto Multi-tenant ==========
-    @Column(name = "food_venue_id", length = 36, nullable = false)
-    private UUID foodVenueId;
-
-    // ========== Relación con Food Ordering API ==========
-    @Column(name = "main_payment_id", length = 36, nullable = false)
+    @ToString.Exclude
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, unique = true)
     private UUID mainPaymentId;
 
-    @ElementCollection
-    @CollectionTable(name = "payment_intent_orders", joinColumns = @JoinColumn(name = "payment_intent_id"))
-    @Column(name = "order_id")
-    @Builder.Default
-    private List<UUID> orderIds = new ArrayList<>();
+    @Column(unique = true, length = 100)
+    private String idempotencyKey;
 
-    // ========== Datos del Pago ==========
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
-    @Column(length = 3, nullable = false)
-    @Builder.Default
-    private String currency = "ARS";
+    @Column(nullable = false, length = 3)
+    private String currency;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private PaymentIntentStatus status;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private PaymentProvider provider;
 
-    @Enumerated(EnumType.STRING)
+    @ToString.Exclude
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false)
-    @Builder.Default
-    private PaymentIntentStatus status = PaymentIntentStatus.PENDING;
+    private UUID foodVenueId;
 
-    // ========== Idempotencia ==========
-    @Column(name = "idempotency_key", unique = true, nullable = false, length = 100)
-    private String idempotencyKey;
+    @Column(columnDefinition = "TEXT")
+    private String metadata;
 
-    // ========== Usuario que inicia el pago ==========
-    @Column(name = "user_id", length = 36)
-    private UUID userId;
+    // ========== URLs de Callback ==========
 
-    @Column(name = "user_email", length = 100)
-    private String userEmail;
+    @Column(length = 500)
+    private String successUrl;
 
-    // ========== Contexto de la Mesa ==========
-    @Column(name = "table_session_id", length = 36)
-    private UUID tableSessionId;
+    @Column(length = 500)
+    private String failureUrl;
 
-    @Column(name = "participant_id", length = 36)
-    private UUID participantId;
+    @Column(length = 500)
+    private String pendingUrl;
+
+    // ========== Información del Pagador ==========
+
+    private String payerEmail;
+    private String payerName;
 
     // ========== Transacciones ==========
+
+    /**
+     * Relación con las transacciones (puede haber reintentos)
+     */
     @OneToMany(mappedBy = "paymentIntent", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<PaymentTransaction> transactions = new ArrayList<>();
 
-    // ========== Helper Methods ==========
+    // ========== Métodos de Utilidad ==========
+
     public void addTransaction(PaymentTransaction transaction) {
         transactions.add(transaction);
         transaction.setPaymentIntent(this);
+    }
+
+    public PaymentTransaction getLatestTransaction() {
+        return transactions.stream()
+                .max((t1, t2) -> t1.getCreationDate().compareTo(t2.getCreationDate()))
+                .orElse(null);
     }
 }

@@ -1,13 +1,12 @@
 package com.example.food_ordering_payment_service.models;
 
 import jakarta.persistence.*;
-import lombok.AccessLevel;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.springframework.data.annotation.CreatedDate;
+
 
 import java.time.Instant;
 import java.util.UUID;
@@ -17,15 +16,19 @@ import java.util.UUID;
 @MappedSuperclass
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder
-public abstract class BaseEntity {
+public abstract class   BaseEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "public_id", length = 36, unique = true, nullable = false, updatable = false)
+    @EqualsAndHashCode.Include
     private UUID publicId;
 
-    @Column(name = "creation_date", nullable = false, updatable = false)
+    @CreatedDate
+    @Column(name = "creation_date", updatable = false)
     private Instant creationDate;
 
     @Column(name = "modification_date")
@@ -35,11 +38,9 @@ public abstract class BaseEntity {
     private Boolean deleted = false;
 
     @PrePersist
-    protected void onCreate() {
-        creationDate = Instant.now();
-        if (publicId == null) {
-            publicId = UUID.randomUUID();
-        }
+    void onCreate(){
+        deleted = false;
+        publicId = UUID.randomUUID();
     }
 
     @PreUpdate

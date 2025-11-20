@@ -6,44 +6,74 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 
 import java.time.Instant;
-
+/**
+ * WebhookEvent - Registra todos los webhooks recibidos de proveedores de pago
+ * Permite idempotencia y debugging
+ */
 @Entity
 @Table(name = "webhook_events", indexes = {
-        @Index(name = "idx_external_event_id", columnList = "external_event_id"),
-        @Index(name = "idx_processed", columnList = "processed")
+        @Index(name = "idx_external_event_id", columnList = "externalEventId", unique = true),
+        @Index(name = "idx_processed", columnList = "processed"),
+        @Index(name = "idx_event_type", columnList = "eventType")
 })
-@Getter
-@Setter
+@Data
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@SuperBuilder
-@EqualsAndHashCode(callSuper = true, onlyExplicitlyIncluded = true)
+@EqualsAndHashCode(callSuper = true)
+@ToString(callSuper = true)
 public class WebhookEvent extends BaseEntity {
+
+    @Column(nullable = false, unique = true)
+    private String externalEventId;
+
+
+    @Column(nullable = false)
+    private String eventType;
+
+    /**
+     * Acción específica (ej: "payment.created", "payment.updated")
+     */
+    private String action;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private PaymentProvider provider;
 
-    @Column(name = "external_event_id", unique = true, length = 200)
-    private String externalEventId;
+    // ========== Contenido del Webhook ==========
 
-    @Column(name = "event_type", length = 100)
-    private String eventType;
-
-    @Column(name = "payload", columnDefinition = "TEXT", nullable = false)
+    /**
+     * Payload completo del webhook en JSON
+     */
+    @Column(columnDefinition = "TEXT", nullable = false)
     private String payload;
+
+    /**
+     * Headers HTTP del webhook (útil para validación)
+     */
+    @Column(columnDefinition = "TEXT")
+    private String headers;
+
+    // ========== Estado del Procesamiento ==========
 
     @Column(nullable = false)
     @Builder.Default
     private Boolean processed = false;
 
-    @Column(name = "processed_at")
     private Instant processedAt;
 
-    @Column(name = "failure_reason", length = 500)
-    private String failureReason;
+    @Column(columnDefinition = "TEXT")
+    private String processingError;
 
-    @Column(name = "retry_count")
+    // ========== Retry Logic ==========
+
+    @Column(nullable = false)
     @Builder.Default
     private Integer retryCount = 0;
+
+    private Instant lastRetryAt;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer maxRetries = 5;
 }

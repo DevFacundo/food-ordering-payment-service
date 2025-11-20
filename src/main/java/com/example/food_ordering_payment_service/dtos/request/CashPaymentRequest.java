@@ -24,14 +24,10 @@ public class CashPaymentRequest {
     @NotNull
     private UUID mainPaymentId;
 
-    @NotEmpty
-    private List<UUID> orderIds;
-
+    private String currency;
     @NotNull
     @Positive
     private BigDecimal amount;
 
-    // Info del cliente que pagó
-    private UUID userId;
-    private String userEmail;
+    private String metadata;
 }
