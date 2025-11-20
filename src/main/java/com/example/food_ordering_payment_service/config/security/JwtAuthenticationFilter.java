@@ -1,5 +1,9 @@
 package com.example.food_ordering_payment_service.config.security;
 
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,19 +13,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Collections;
 
 @Slf4j
-@Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private final JwtExtractor jwtExtractor;
+    private final String jwtSecret;
 
     @Override
     protected void doFilterInternal(
@@ -29,38 +30,77 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
 
-        String authHeader = request.getHeader("Authorization");
-
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-
         try {
-            String jwt = authHeader.substring(7);
-            JwtClaims claims = jwtExtractor.extractClaims(jwt);
+            String token = extractToken(request);
 
-            // Crear autenticación con los roles del token
-            List<SimpleGrantedAuthority> authorities = claims.getRoles().stream()
-                    .map(SimpleGrantedAuthority::new)
-                    .collect(Collectors.toList());
+            if (token != null && validateToken(token)) {
+                Claims claims = extractClaims(token);
+                JwtClaims jwtClaims = new JwtClaims(claims);
 
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(
-                            claims.getSubject(),
-                            null,
-                            authorities
-                    );
+                // Crear autenticación
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(
+                                jwtClaims.getUserId(),
+                                null,
+                                jwtClaims.getRole() != null ?
+                                        Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + jwtClaims.getRole())) :
+                                        Collections.emptyList()
+                        );
 
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+                // Guardar claims en atributos de request para acceso posterior
+                request.setAttribute("jwtClaims", jwtClaims);
+                request.setAttribute("foodVenueId", jwtClaims.getFoodVenueId());
+                request.setAttribute("userId", jwtClaims.getUserId());
 
-            log.debug("[JwtAuthFilter] Authenticated user: {}, roles: {}",
-                    claims.getSubject(), claims.getRoles());
+                SecurityContextHolder.getContext().setAuthentication(authentication);
 
+                log.debug("✅ JWT validated for user: {} (venue: {})",
+                        jwtClaims.getUserId(), jwtClaims.getFoodVenueId());
+            }
         } catch (Exception e) {
-            log.error("[JwtAuthFilter] JWT validation failed: {}", e.getMessage());
+            log.error("❌ Cannot set user authentication: {}", e.getMessage());
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private String extractToken(HttpServletRequest request) {
+        String bearerToken = request.getHeader("Authorization");
+        if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
+            return bearerToken.substring(7);
+        }
+        return null;
+    }
+
+    private boolean validateToken(String token) {
+        try {
+            Jwts.parser()
+                    .verifyWith(getSigningKey())
+                    .build()
+                    .parseSignedClaims(token);
+            return true;
+        } catch (JwtException e) {
+            log.error("❌ Invalid JWT token: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    private Claims extractClaims(String token) {
+        return Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
+
+    private javax.crypto.SecretKey getSigningKey() {
+        byte[] keyBytes;
+        try {
+            keyBytes = io.jsonwebtoken.io.Decoders.BASE64.decode(jwtSecret);
+        } catch (IllegalArgumentException e) {
+            log.debug("JWT secret not base64 encoded, using UTF-8");
+            keyBytes = jwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        }
+        return io.jsonwebtoken.security.Keys.hmacShaKeyFor(keyBytes);
     }
 }

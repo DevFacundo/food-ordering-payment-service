@@ -14,10 +14,11 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CashPaymentResponse {
-
     private UUID paymentIntentId;
+    private UUID mainPaymentId;
     private String status;
     private BigDecimal amount;
+    private String currency;
     private Instant completedAt;
     private String confirmedByEmail;
 }

@@ -1,4 +1,4 @@
-package com.example.food_ordering_payment_service.dtos.internal;
+package com.example.food_ordering_payment_service.dtos.internals;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,3 +17,13 @@ public class PaymentCompletionNotification {
     private UUID paymentIntentId;
     private Instant completedAt;
 }
+
+
+
+
+
+
+
+
+
+

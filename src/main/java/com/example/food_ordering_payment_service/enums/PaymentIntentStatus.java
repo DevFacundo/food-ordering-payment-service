@@ -1,9 +1,12 @@
 package com.example.food_ordering_payment_service.enums;
 
 public enum PaymentIntentStatus {
+    APPROVED,
     PENDING,
-    COMPLETED,
-    FAILED,
+    PROCESSING,
+    REJECTED,
     CANCELLED,
-    EXPIRED
+    EXPIRED,
+    REFUNDED,
+    COMPLETED
 }

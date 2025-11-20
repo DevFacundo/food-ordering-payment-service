@@ -23,20 +23,14 @@ public class JwtExtractor {
         SecretKey key = getSignatureKey();
 
         Claims claims = Jwts.parser()
-                .setSigningKey(key)
+                .verifyWith(key)
                 .build()
-                .parseClaimsJws(token)
-                .getBody();
+                .parseSignedClaims(token)
+                .getPayload();
 
-        return JwtClaims.builder()
-                .subject(claims.getSubject())
-                .userId(UUID.fromString(claims.get("userId", String.class)))
-                .foodVenueId(extractUUID(claims, "foodVenueId"))
-                .tableSessionId(extractUUID(claims, "tableSessionId"))
-                .participantId(extractUUID(claims, "participantId"))
-                .roles(claims.get("roles", List.class))
-                .build();
+        return new JwtClaims(claims);
     }
+
     private SecretKey getSignatureKey() {
         byte[] keyBytes;
         try {
@@ -46,10 +40,5 @@ public class JwtExtractor {
             keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
         }
         return Keys.hmacShaKeyFor(keyBytes);
-    }
-
-    private UUID extractUUID(Claims claims, String key) {
-        String value = claims.get(key, String.class);
-        return value != null ? UUID.fromString(value) : null;
     }
 }

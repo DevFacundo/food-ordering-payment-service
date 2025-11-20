@@ -14,6 +14,8 @@ public interface WebhookEventRepository extends JpaRepository<WebhookEvent, UUID
 
     Optional<WebhookEvent> findByExternalEventIdAndDeletedFalse(String externalEventId);
 
+    boolean existsByExternalEventIdAndDeletedFalse(String externalEventId);
+
     List<WebhookEvent> findByProcessedFalseAndRetryCountLessThanAndDeletedFalse(Integer maxRetries);
 
     List<WebhookEvent> findByCreationDateBeforeAndProcessedTrueAndDeletedFalse(Instant before);

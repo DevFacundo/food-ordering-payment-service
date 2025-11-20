@@ -1,8 +1,13 @@
 package com.example.food_ordering_payment_service.enums;
 
 public enum TransactionStatus {
+    CREATED,
     PENDING,
-    COMPLETED,
-    FAILED,
-    CANCELLED
+    PROCESSING,
+    APPROVED,
+    REJECTED,
+    CANCELLED,
+    REFUNDED,
+    EXPIRED,
+    FAILED
 }

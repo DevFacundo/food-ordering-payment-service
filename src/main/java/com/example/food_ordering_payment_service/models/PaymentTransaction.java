@@ -11,26 +11,31 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * PaymentTransaction - Representa una transacción específica con un proveedor de pago
+ * Un PaymentIntent puede tener múltiples transactions (reintentos, diferentes métodos)
+ */
 @Entity
 @Table(name = "payment_transactions", indexes = {
-        @Index(name = "idx_external_ref", columnList = "external_reference"),
-        @Index(name = "idx_payment_intent", columnList = "payment_intent_id")
+        @Index(name = "idx_external_reference", columnList = "externalReference"),
+        @Index(name = "idx_provider_payment_id", columnList = "providerPaymentId"),
+        @Index(name = "idx_transaction_status", columnList = "status")
 })
-@Getter
-@Setter
+@Data
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@SuperBuilder
-@EqualsAndHashCode(callSuper = true, onlyExplicitlyIncluded = true)
+@EqualsAndHashCode(callSuper = true, exclude = "paymentIntent")
+@ToString(callSuper = true, exclude = "paymentIntent")
 public class PaymentTransaction extends BaseEntity {
+
+    // ========== Relación con PaymentIntent ==========
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "payment_intent_id", nullable = false)
     private PaymentIntent paymentIntent;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private PaymentProvider provider;
+    // ========== Información de la Transacción ==========
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -38,39 +43,50 @@ public class PaymentTransaction extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    @Builder.Default
-    private TransactionStatus status = TransactionStatus.PENDING;
+    private TransactionStatus status;
 
-    @Column(precision = 10, scale = 2)
-    private BigDecimal amount;
+    private String externalReference;
 
-    @Column(length = 3)
-    private String currency;
+    /**
+     * ID de la preferencia en Mercado Pago (para QR)
+     */
+    private String providerPreferenceId;
 
-    // ========== Mercado Pago Specific ==========
-    @Column(name = "external_reference", length = 200)
-    private String externalReference; // ID de MP
+    /**
+     * ID del pago real en Mercado Pago
+     */
+    private String providerPaymentId;
 
-    @Column(name = "qr_data", columnDefinition = "TEXT")
-    private String qrData; // QR Base64 o URL
+    // ========== Datos de QR y Links ==========
 
-    @Column(name = "deep_link", length = 500)
-    private String deepLink; // URL para abrir app MP
+    @Column(columnDefinition = "TEXT")
+    private String qrData;
 
-    // ========== Cash Specific ==========
-    @Column(name = "confirmed_by_user_id", length = 36)
-    private UUID confirmedByUserId;
+    @Column(length = 500)
+    private String deepLink;
 
-    @Column(name = "confirmed_by_email", length = 100)
-    private String confirmedByEmail;
+    // ========== Respuesta del Proveedor ==========
 
-    // ========== Auditoría ==========
-    @Column(name = "completed_at")
+    @Column(columnDefinition = "TEXT")
+    private String providerResponse;
+
+    // ========== Información de Completado/Fallo ==========
+
     private Instant completedAt;
 
-    @Column(name = "failure_reason", length = 500)
+    @Column(columnDefinition = "TEXT")
     private String failureReason;
 
-    @Column(name = "provider_response", columnDefinition = "TEXT")
-    private String providerResponse;
+    /**
+     * Para pagos en efectivo: email de quien confirmó
+     */
+    private String confirmedByEmail;
+
+    // ========== Retry Information ==========
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer retryCount = 0;
+
+    private Instant lastRetryAt;
 }
